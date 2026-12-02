@@ -103,7 +103,7 @@ Run checks without installing applications or changing your real configuration:
 bash tests/check.sh
 ```
 
-Checks require Python 3, Bash, Zsh, Ruby, and Lua (`lua` and `luac`). ShellCheck is used when available and required in GitHub Actions. The behavior tests use a temporary home, synthetic settings, and mock system commands. They cover failure handling, fresh setup, reruns, paths with spaces, backups, SSH preservation, Hammerspoon key handling, and cleanup confirmation. Real Homebrew installation and macOS preference effects still need verification on a Mac.
+Checks require Python 3, Bash, Zsh, Ruby, and Lua (`lua` and `luac`). ShellCheck is used when available. The behavior tests use a temporary home, synthetic settings, and mock system commands. They cover failure handling, fresh setup, reruns, paths with spaces, backups, SSH preservation, Hammerspoon key handling, and cleanup confirmation. Real Homebrew installation and macOS preference effects still need verification on a Mac.
 
 ## Package maintenance
 
