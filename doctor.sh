@@ -30,6 +30,8 @@ check 'GitHub authentication' 'Run gh auth login.' gh auth status
 brew_prefix=$(brew --prefix 2>/dev/null) || brew_prefix=
 if [[ -n $brew_prefix ]]; then
     # Load nvm alone; avoid executing personal shell startup files during diagnosis.
+    # Variables in the command string are expanded by the child Zsh.
+    # shellcheck disable=SC2016
     check 'nvm' 'Rerun application and shell setup.' zsh -dfc \
         'export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"; source "$1/opt/nvm/nvm.sh" --no-use && nvm --version' -- "$brew_prefix"
 else
@@ -39,11 +41,15 @@ fi
 
 sdks=$("$HOME/.dotnetup/dotnet/dotnet" --list-sdks 2>/dev/null) || sdks=
 for channel in 8.0 9.0 10.0 11.0; do
+    # $1 is an awk field, not a Bash positional argument.
+    # shellcheck disable=SC2016
     check ".NET $channel SDK" 'Run dotnet-setup.sh.' \
         awk -v channel="$channel" 'index($1, channel ".") == 1 {found=1} END {exit !found}' <<< "$sdks"
 done
 
 check 'Managed shell configuration' 'Run shell-setup.sh.' zsh -n "$HOME/.config/dotfiles/zshrc.zsh"
+# Resolve these variables in the child Zsh after it loads the saved setting.
+# shellcheck disable=SC2016
 check 'Code directory setting' 'Run settings-macos.sh and shell-setup.sh.' zsh -dfc \
     'source "$HOME/.config/dotfiles/settings.zsh" && [[ $CODE_DIRECTORY == /* && -d $CODE_DIRECTORY ]]'
 for plugin in zsh-autosuggestions zsh-completions zsh-history-substring-search zsh-syntax-highlighting; do

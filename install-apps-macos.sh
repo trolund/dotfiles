@@ -56,7 +56,7 @@ installed_tools=$(dotnet tool list --global)
 DOTNET_TOOLS=(
     dotnet-ef dotnet-outdated-tool dotnet-script
     coverlet.console Microsoft.dotnet-httprepl csharpier
-    dotnet-dump dotnet-serve
+    dotnet-dump dotnet-serve dotnet-counters dotnet-trace
 )
 for package in "${DOTNET_TOOLS[@]}"; do
     # The legacy package exposes the same command; keep it until manually migrated.

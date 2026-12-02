@@ -14,6 +14,8 @@ Setup registers Homebrew OpenJDK with macOS when `/Library/Java/JavaVirtualMachi
 
 ## Editor preferences and account access
 
+ESLint, Prettier, and Tailwind CSS IntelliSense are installed from `Brewfile`. Keep the corresponding libraries and configuration in each project; the extensions do not configure projects automatically. Use pnpm for repositories that select it through their package-manager configuration and lockfile.
+
 In VS Code, select **Accounts → Turn on Settings Sync** and sign in to your existing account. Restore settings, keyboard shortcuts, snippets, and profiles, reviewing merge choices before replacing local preferences. Extensions are already installed from `Brewfile`. See [Settings Sync](https://code.visualstudio.com/docs/configure/settings-sync).
 
 For GitHub CLI access, run `gh auth login`, then `gh auth status`. This is separate from registering your SSH public key below. Setup never signs in on your behalf.
@@ -23,6 +25,10 @@ If your projects use private NuGet feeds, restore the feed configuration and ins
 After opening a new terminal and completing these steps, run `bash /path/to/dotfiles/doctor.sh`. It reports missing tools, stopped Docker engines, and missing GitHub authentication without installing software, starting containers, or printing credentials. It returns a nonzero exit code when a check needs attention. Private-feed access, Settings Sync, and macOS permissions remain manual checks.
 
 Ghostty settings are copied from `ghostty/config.ghostty` during shell setup. Restart Ghostty or press Command + Shift + Comma to reload the configuration.
+
+## Local HTTPS certificates
+
+`mkcert` is installed but does not automatically add a certificate authority to your trust stores. When a project needs local HTTPS, run `mkcert -install` once, then generate a certificate with `mkcert localhost 127.0.0.1 ::1` from a private local certificate directory. Configure the project's development server to use the generated certificate and key. Keep private keys and the local CA out of source control; never share the CA private key. See [mkcert's instructions](https://github.com/FiloSottile/mkcert) for browser-specific setup, including Firefox.
 
 ## Reload the shell and prompt
 

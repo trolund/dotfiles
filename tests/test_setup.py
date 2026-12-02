@@ -444,7 +444,8 @@ assert(dotfilesWatcher ~= nil)
         self.env["TEST_DOTNET_LIST"] = "\n".join([
             "dotnet-ef 1.0 ef", "dotnet-outdated 1.0 outdated", "dotnet-script 1.0 script",
             "coverlet.console 1.0 coverlet", "microsoft.dotnet-httprepl 1.0 httprepl",
-            "csharpier 1.0 csharpier", "dotnet-dump 1.0 dump", "dotnet-serve 1.0 serve"])
+            "csharpier 1.0 csharpier", "dotnet-dump 1.0 dump", "dotnet-serve 1.0 serve",
+            "dotnet-counters 1.0 counters", "dotnet-trace 1.0 trace"])
         self.assert_success(self.run_script("install-apps-macos.sh", "n\n"))
         self.assertEqual([c for c in self.calls("dotnet") if c[1:3] == ["tool", "install"]], [])
 

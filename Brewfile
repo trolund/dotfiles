@@ -26,6 +26,8 @@ brew "node"                # Node.js runtime
 brew "safe-chain"          # Malware protection for package managers
 # npm is included with node.
 brew "nvm"                 # Node Version Manager
+brew "pnpm"                # Package manager for projects using pnpm
+brew "mkcert"              # Local HTTPS development certificates
 brew "fzf"                 # Fuzzy finder for command line
 brew "htop"                # Interactive process viewer
 brew "wget"                # Download files from the web
@@ -43,6 +45,12 @@ brew "docker"              # Docker for containerization
 brew "docker-compose"      # Manage multi-container Docker apps
 brew "mas"                 # Mac App Store CLI
 brew "gh"                  # GitHub CLI for managing GitHub repositories
+brew "ripgrep"             # Fast code searching with rg
+brew "fd"                  # Convenient file searching
+brew "shellcheck"          # Shell script linting used by validation
+brew "lua"                 # Lua interpreter and compiler for Hammerspoon checks
+brew "git-delta"           # Syntax highlighting for Git diffs
+brew "shfmt"               # Bash script formatting
 # brew "exa"                 # Modern replacement for `ls` with icons and colors
 
 # =============================
@@ -98,3 +106,6 @@ vscode "github.vscode-github-actions"
 vscode "tamasfe.even-better-toml"
 vscode "nguyenngoclong.terminal-keeper"
 vscode "blazejkustra.react-compiler-marker"
+vscode "dbaeumer.vscode-eslint"
+vscode "esbenp.prettier-vscode"
+vscode "bradlc.vscode-tailwindcss"
