@@ -4,7 +4,7 @@ Personal macOS settings, applications, and shell configuration. Setup stops at t
 
 ## Before setup
 
-Use a normal administrator account on macOS, with an internet connection. Review `Brewfile` and `settings-macos.sh` before applying your preferences. Sign in to the Mac App Store to install Magnet.
+Use a normal administrator account on macOS, with an internet connection. Review `Brewfile` and `settings-macos.sh` before applying your preferences. Sign in to the Mac App Store to install Slack and Microsoft Teams. Local containers use [Docker Desktop](https://formulae.brew.sh/cask/docker-desktop); review its terms and system requirements before setup.
 
 Clone this repository, then prepare the local settings file in its root:
 
@@ -29,6 +29,8 @@ Each script can also run independently, including from another working directory
 bash /path/to/dotfiles/shell-setup.sh
 ```
 
+Shell setup requires `.env` too. It persists only `CODE_DIRECTORY` in `~/.config/dotfiles/settings.zsh`, so `cf` uses your chosen directory in new terminals without loading the private `.env` file.
+
 A failed step returns a nonzero exit code and the main script does not report success. Fix the reported problem and rerun. Setup does not roll back steps that already succeeded. Some macOS preferences require a logout or restart, and preference support varies by macOS version.
 
 ## Configuration and reruns
@@ -46,6 +48,8 @@ Edit `.zsh` in this repository and rerun `shell-setup.sh` to apply changes. It i
 Changed managed files and startup files receive unique adjacent `*.backup.*` copies before modification. Identical files are not copied again. Managed destinations must be regular files; setup stops rather than overwrite symlinks. Existing Spoon installations, SSH key pairs, and GitHub SSH host settings are retained. Other SSH hosts are never replaced. Homebrew updates packages listed in `Brewfile`; already installed .NET tools are skipped.
 
 Application setup runs `safe-chain setup` after Homebrew installs the packages. Open a new terminal afterward to load Safe Chain's package-manager protection. Setup stops if Safe Chain activation fails.
+
+New terminals also load nvm and configure Homebrew Java, preserving an existing `NVM_DIR` or `JAVA_HOME`. Application setup registers the JDK for macOS discovery without replacing existing Java registrations. Open Docker Desktop once to finish its setup. Editor preferences use VS Code Settings Sync; GitHub authentication and private NuGet feed access are manual steps described in [Manual-steps.md](Manual-steps.md).
 
 Startup files retained from older setup versions may still contain earlier plugin-loading commands. Review them for duplicate initialization when migrating; their original contents are preserved in the adjacent backup. Keep personal overrides after the managed loader if they should take precedence.
 
@@ -84,6 +88,14 @@ bash clean-up.sh --apply     # Preview, then require the exact confirmation CLEA
 The shell's `emptytrash` function separately asks for confirmation before permanently removing Trash contents.
 
 ## Validation
+
+After setup, open a new terminal and check the actual machine:
+
+```bash
+bash /path/to/dotfiles/doctor.sh
+```
+
+This read-only check reports tool, SDK, shell configuration, Docker engine, and GitHub authentication readiness. It returns a nonzero exit code for checks needing attention and suppresses command output to avoid exposing account details. It does not sign in, install software, or run containers. Settings Sync, private NuGet feed access, and Hammerspoon permissions need manual verification.
 
 Run checks without installing applications or changing your real configuration:
 

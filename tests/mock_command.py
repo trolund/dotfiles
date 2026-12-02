@@ -17,8 +17,13 @@ if os.environ.get("TEST_FAIL") in {name, name + ":" + (args[0] if args else "")}
 if name == "uname":
     print(os.environ.get("TEST_OS", "Darwin") if args == ["-s"] else os.environ.get("TEST_ARCH", "x86_64"))
 elif name == "sudo":
+    if args in [["mkdir", "-p", "/Library/Java/JavaVirtualMachines"]] or (
+            args[:2] == ["ln", "-s"] and args[-1] == "/Library/Java/JavaVirtualMachines/openjdk.jdk"):
+        sys.exit(0)  # Never write system-wide Java registration during tests.
     if args != ["-v"]:
         sys.exit(subprocess.call(args))
+elif name == "brew" and args == ["--prefix"]:
+    print(os.environ["TEST_BREW_PREFIX"])
 elif name in {"xcode-select", "xcrun"}:
     if args == ["--install"]:
         if os.environ.get("TEST_CLT_INSTALL") == "ready":
@@ -38,6 +43,8 @@ elif name == "git" and args and args[0] == "clone":
     (target / ".git").mkdir()
     if "ohmyzsh/ohmyzsh" in args[-2]:
         (target / "oh-my-zsh.sh").write_text('print -r -- "${plugins[*]}" > "$TEST_STATE/loaded-plugins"\n')
+    if "romkatv/powerlevel10k" in args[-2]:
+        (target / "powerlevel10k.zsh-theme").write_text("# fixture\n")
     for repository, spoon in [("window-manager-spoon", "WindowManager"), ("llm-spoon", "AiHelper")]:
         if repository in args[-2]:
             (target / (spoon + ".spoon")).mkdir()

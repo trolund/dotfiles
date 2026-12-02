@@ -78,3 +78,15 @@ init_brew() {
     brew_env=$(brew shellenv)
     eval "$brew_env"
 }
+
+# Make Homebrew's JDK discoverable without replacing another Java installation.
+register_jdk() {
+    local jdk=$1 target=$2
+    [[ -d $jdk ]] || fail "Homebrew's OpenJDK installation is missing."
+    if [[ -e $target || -L $target ]]; then
+        printf 'Keeping existing Java registration: %s\n' "$target"
+        return 0
+    fi
+    sudo mkdir -p "$(dirname "$target")"
+    sudo ln -s "$jdk" "$target"
+}

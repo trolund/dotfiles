@@ -15,6 +15,25 @@ if ! command -v brew >/dev/null 2>&1; then
 fi
 
 typeset -U path PATH fpath
+# Only persist shell settings, never source the repository's private .env here.
+if [[ -r "$HOME/.config/dotfiles/settings.zsh" ]]; then
+  source "$HOME/.config/dotfiles/settings.zsh"
+fi
+_dotfiles_brew_prefix=${HOMEBREW_PREFIX:-}
+if [[ -z $_dotfiles_brew_prefix ]] && command -v brew >/dev/null 2>&1; then
+  _dotfiles_brew_prefix=$(brew --prefix)
+fi
+export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
+if [[ -n $_dotfiles_brew_prefix ]]; then
+  if [[ -s "$_dotfiles_brew_prefix/opt/nvm/nvm.sh" ]]; then
+    source "$_dotfiles_brew_prefix/opt/nvm/nvm.sh"
+  fi
+  if [[ -x "$_dotfiles_brew_prefix/opt/openjdk/libexec/openjdk.jdk/Contents/Home/bin/java" ]]; then
+    export JAVA_HOME="${JAVA_HOME:-$_dotfiles_brew_prefix/opt/openjdk/libexec/openjdk.jdk/Contents/Home}"
+    path=("$JAVA_HOME/bin" $path)
+  fi
+fi
+unset _dotfiles_brew_prefix
 path=("$HOME/.console-ninja/.bin" $path "$HOME/.dotnet/tools")
 # Prefer the SDKs managed by dotnetup, retaining system dotnet until setup runs.
 path=("$HOME/.dotnetup" $path)

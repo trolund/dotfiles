@@ -37,6 +37,10 @@ init_brew
 brew update
 brew bundle --file="$SCRIPT_DIR/Brewfile"
 
+brew_prefix=$(brew --prefix)
+register_jdk "$brew_prefix/opt/openjdk/libexec/openjdk.jdk" \
+    /Library/Java/JavaVirtualMachines/openjdk.jdk
+
 # Enable package-manager protection after Homebrew installs Safe Chain.
 safe-chain setup
 

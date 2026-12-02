@@ -64,6 +64,8 @@ cask "jetbrains-toolbox"
 cask "postman"
 cask "private-internet-access"
 cask "ghostty"
+# Keep the Homebrew CLI above; avoid conflicting /usr/local/bin links on Intel.
+cask "docker-desktop", args: { binaries: false }
 # Go2Shell is disabled by Homebrew; use the finder/term aliases instead.
 cask "monitorcontrol"
 cask "hammerspoon"

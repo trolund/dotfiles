@@ -6,6 +6,15 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=utils.sh
 source "$SCRIPT_DIR/utils.sh"
 require_macos
+load_env CODE_DIRECTORY
+[[ $CODE_DIRECTORY == /* ]] || fail "CODE_DIRECTORY must be an absolute path."
+
+# Bash's escaped assignment is also valid Zsh, including spaces and shell syntax.
+settings_file=$(mktemp)
+trap 'rm -f "$settings_file"' EXIT
+printf 'export CODE_DIRECTORY=%q\n' "$CODE_DIRECTORY" > "$settings_file"
+install_config "$settings_file" "$HOME/.config/dotfiles/settings.zsh"
+mkdir -p "${NVM_DIR:-$HOME/.nvm}"
 
 ZSH="${ZSH:-$HOME/.oh-my-zsh}"
 ZSH_CUSTOM="${ZSH_CUSTOM:-$ZSH/custom}"

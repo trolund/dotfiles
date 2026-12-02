@@ -19,7 +19,7 @@ class SetupTests(unittest.TestCase):
         self.repo = self.base / "repository with spaces"
         self.repo.mkdir()
         for name in ["main.sh", "utils.sh", "install-apps-macos.sh", "dotnet-setup.sh", "settings-macos.sh",
-                     "shell-setup.sh", "git-setup.sh", "clean-up.sh", "Brewfile", "ghostty",
+                     "shell-setup.sh", "git-setup.sh", "clean-up.sh", "doctor.sh", "Brewfile", "ghostty",
                      ".zsh", ".p10k.zsh", ".tmux.conf", "hammerspoon"]:
             source = ROOT / name
             if source.is_dir():
@@ -36,13 +36,22 @@ class SetupTests(unittest.TestCase):
         (self.state / "mock-command").write_text(mock)
         for name in ["uname", "sudo", "git", "xcode-select", "xcrun", "arch", "softwareupdate",
                      "brew", "safe-chain", "dotnet", "dotnetup", "tmux", "osascript", "defaults", "scutil", "killall",
-                     "ssh-keygen", "ssh-agent", "ssh-add", "pbcopy", "code", "nvim", "fzf", "curl"]:
+                     "ssh-keygen", "ssh-agent", "ssh-add", "pbcopy", "code", "nvim", "fzf", "curl",
+                     "node", "java", "docker", "gh"]:
             tool = self.bin / name
             tool.write_text(mock)
             tool.chmod(0o755)
         # A minimal environment prevents tools, credentials, and shell settings leaking in.
         self.env = {"HOME": str(self.home), "PATH": str(self.bin) + ":/usr/bin:/bin",
                     "TEST_STATE": str(self.state), "USER": "test-user", "LC_ALL": "C"}
+        self.brew_prefix = self.base / "homebrew with spaces"
+        self.java_home = self.brew_prefix / "opt/openjdk/libexec/openjdk.jdk/Contents/Home"
+        (self.java_home / "bin").mkdir(parents=True)
+        shutil.copy2(self.bin / "java", self.java_home / "bin/java")
+        nvm = self.brew_prefix / "opt/nvm/nvm.sh"
+        nvm.parent.mkdir(parents=True)
+        nvm.write_text('nvm() { [[ $1 == --version ]]; }\n')
+        self.env["TEST_BREW_PREFIX"] = str(self.brew_prefix)
         self.write_env()
 
     def write_env(self, extra=""):
@@ -80,13 +89,79 @@ class SetupTests(unittest.TestCase):
 
     def test_main_succeeds_from_another_directory(self):
         self.assert_success(self.run_script("main.sh", "n\nn\n"))
-        self.assertEqual(self.calls("brew")[-1], ["brew", "bundle", "--file=" + str(self.repo / "Brewfile")])
+        self.assertIn(["brew", "bundle", "--file=" + str(self.repo / "Brewfile")], self.calls("brew"))
 
     def test_non_macos_is_rejected_before_changes(self):
         self.env["TEST_OS"] = "Linux"
         result = self.run_script("main.sh")
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(self.calls("sudo"), [])
+
+    @unittest.skipUnless(shutil.which("zsh"), "zsh is unavailable")
+    def test_fresh_shell_initializes_nvm_and_java(self):
+        self.assert_success(self.run_script("shell-setup.sh"))
+        command = ('source "$HOME/.zshrc"; nvm --version && '
+                   '[[ $NVM_DIR == "$HOME/.nvm" && $JAVA_HOME == "$TEST_JAVA_HOME" && '
+                   '$(command -v java) == "$JAVA_HOME/bin/java" ]]')
+        self.env["TEST_JAVA_HOME"] = str(self.java_home)
+        self.assert_success(subprocess.run([shutil.which("zsh"), "-dfc", command], env=self.env,
+                                          text=True, capture_output=True))
+        self.assertTrue((self.home / ".nvm").is_dir())
+        self.env["JAVA_HOME"] = str(self.home / "personal-jdk")
+        command = 'source "$HOME/.zshrc"; [[ $JAVA_HOME == "$HOME/personal-jdk" ]]'
+        self.assert_success(subprocess.run([shutil.which("zsh"), "-dfc", command], env=self.env,
+                                          text=True, capture_output=True))
+
+    @unittest.skipUnless(shutil.which("zsh"), "zsh is unavailable")
+    def test_code_directory_survives_new_shells_and_reruns_without_loading_env(self):
+        directory = self.home / "Code 'quoted' $(touch unexpected)"
+        directory.mkdir()
+        # Quote as Bash input; generated shell settings must remain data too.
+        self.write_env("CODE_DIRECTORY=" + "'" + str(directory).replace("'", "'\\''") + "'\n")
+        for _ in range(2):
+            self.assert_success(self.run_script("shell-setup.sh"))
+        (self.repo / ".env").write_text('echo "Private configuration must not be sourced"; exit 42\n')
+        self.env["TEST_CODE_DIRECTORY"] = str(directory)
+        command = 'source "$HOME/.zshrc"; eval cf; [[ $PWD == "$TEST_CODE_DIRECTORY" ]]'
+        self.assert_success(subprocess.run([shutil.which("zsh"), "-dfc", command], env=self.env,
+                                          cwd=self.base, text=True, capture_output=True))
+        self.assertFalse((self.base / "unexpected").exists())
+        self.assertEqual(list((self.home / ".config/dotfiles").glob("settings.zsh.backup.*")), [])
+
+    def test_java_registration_is_created_once_and_preserves_existing_targets(self):
+        target = self.home / "JavaVirtualMachines/openjdk.jdk"
+        self.env.update(SCRIPT_DIR=str(self.repo), TEST_JDK=str(self.java_home.parents[1]),
+                        TEST_JAVA_TARGET=str(target))
+        command = 'source "$SCRIPT_DIR/utils.sh"; register_jdk "$TEST_JDK" "$TEST_JAVA_TARGET"'
+        for _ in range(2):
+            self.assert_success(subprocess.run(["/bin/bash", "-euc", command], env=self.env,
+                                              text=True, capture_output=True))
+        self.assertEqual(target.resolve(), self.java_home.parents[1].resolve())
+        links = [call for call in self.calls("sudo") if call[1:3] == ["ln", "-s"]]
+        self.assertEqual(len(links), 1)
+        personal = self.home / "personal-jdk"
+        personal.mkdir()
+        target.unlink()
+        target.symlink_to(personal)
+        self.assert_success(subprocess.run(["/bin/bash", "-euc", command], env=self.env,
+                                          text=True, capture_output=True))
+        self.assertEqual(target.resolve(), personal.resolve())
+
+    @unittest.skipUnless(shutil.which("zsh"), "zsh is unavailable")
+    def test_doctor_checks_readiness_and_continues_after_failure(self):
+        self.assert_success(self.run_script("shell-setup.sh"))
+        self.assert_success(self.run_script("dotnet-setup.sh"))
+        (self.home / "Code With Spaces").mkdir()
+        result = self.run_script("doctor.sh")
+        self.assert_success(result)
+        self.env["TEST_FAIL"] = "docker:info"
+        result = self.run_script("doctor.sh")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("NEEDS ATTENTION: Docker engine", result.stdout)
+        self.assertIn("OK: GitHub authentication", result.stdout)
+        self.assertIn("OK: .NET 11.0 SDK", result.stdout)
+        self.assertEqual(self.calls("docker"), [["docker", "info"], ["docker", "compose", "version"]] * 2)
+        self.assertEqual(self.calls("gh"), [["gh", "auth", "status"]] * 2)
 
     def test_safe_chain_setup_runs_after_packages_and_before_dotnet(self):
         self.assert_success(self.run_script("install-apps-macos.sh", "n\n"))
