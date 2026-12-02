@@ -75,7 +75,7 @@ cask "hammerspoon"
 mas "Slack", id: 803453959
 mas "Microsoft Teams", id: 1417478133
 # mas "Microsoft OneDrive", id: 823766827 
-mas "Magnet", id: 441258766
+# mas "Magnet", id: 441258766
 
 ## Install Visual Studio Code extensions
 # 'vscode --install-extension' requires the extension id, which can be found by running 'code --list-extensions'
