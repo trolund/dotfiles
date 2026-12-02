@@ -1,34 +1,57 @@
-# Manual Settings
+# Manual settings
 
-## Iterm2 Settings
+## Permissions and applications
 
-Set *Hotkey Window* to '⌃⌥ + space' (Ctrl+Cmd+Space). See below.
+Sign in to the Mac App Store before setup installs Magnet. Grant Hammerspoon Accessibility access in System Settings so its window shortcuts work.
 
-![Iterm2 hotkeys](assets/iterm2-hotkeys.png)
+Ghostty settings are copied from `ghostty/config.ghostty` during shell setup. Restart Ghostty or press Command + Shift + Comma to reload the configuration.
 
-## Magnet settings
+Magnet preferences:
 
-![magnet settings](assets/magnet-settings.png)
+![Magnet settings](assets/magnet-settings.png)
 
-## Force the new *.zshrc* to take effect
+## Reload the shell and prompt
 
-Run this command after running the *shell-setup.sh* to force the new *.zshrc* to take effect immediately.
+Open a new terminal after setup, or run the following from **Zsh**:
 
-```bash
-    source ~/.zshrc 
+```zsh
+source ~/.zshrc
 ```
 
-## Configure or reconfigure Powerlevel10k Theme
+The installer does not source Zsh configuration from Bash. Change the maintained shell settings in the repository's `.zsh`, then rerun `shell-setup.sh`.
 
-The *Powerlevel10k* theme can be configured by running the following command.
+To customize Powerlevel10k:
 
-```bash
-    p10k configure
+```zsh
+p10k configure
 ```
 
-disabling Powerlevel10k configuration
-wizard, type the following command.
+An existing `~/.p10k.zsh` is preserved on reruns. To use the repository version instead, back up your personal file and copy the repository's `.p10k.zsh` to that location.
 
-```bash
-    echo 'POWERLEVEL9K_DISABLE_CONFIGURATION_WIZARD=true' >>! ~/.zshrc
+## tmux plugins
+
+Start tmux and press `Ctrl+S`, followed by capital `I`, to install its configured plugins through TPM. The prefix is `Ctrl+S`; press the prefix followed by `r` to reload settings. If your terminal intercepts `Ctrl+S` as flow control, run `stty -ixon` in that terminal or choose a different tmux prefix.
+
+## GitHub SSH
+
+Setup reuses a complete `~/.ssh/id_ed25519` key pair. If you choose SSH setup, the public key is copied to the clipboard. Add it to [GitHub SSH settings](https://github.com/settings/ssh/new) if it is not already registered.
+
+Existing SSH hosts and keys are retained. An incomplete pair stops setup so you can restore the matching key rather than overwrite it.
+
+## Hammerspoon AI helper
+
+In the Hammerspoon Console, save your API key once:
+
+```lua
+hs.settings.set("AiHelper.apiKey", "paste-your-key-here")
+hs.reload()
 ```
+
+Keep the actual key out of this repository. The AI helper stays inactive until a key is saved; the window manager works independently. To disable the helper, clear its saved key in the Console:
+
+```lua
+hs.settings.clear("AiHelper.apiKey")
+hs.reload()
+```
+
+Setup preserves existing Spoons. Updating them is a separate manual operation so reruns do not replace local Spoon customizations.
