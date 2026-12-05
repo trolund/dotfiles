@@ -1,58 +1,114 @@
-# MacOS Setup Scripts 👨‍💻
+# macOS dotfiles
 
-This repository contains a collection of Bash scripts designed to automate the setup and configuration of macOS to my preferences. Each script handles a specific aspect of the setup process, including system settings, application installations, and shell environment configuration.
+Personal macOS settings, applications, and shell configuration. Setup stops at the first failed step and can be rerun after the problem is resolved.
 
-## Overview 🤘
+## Before setup
 
-1. **`main.sh`**: Orchestrates the complete macOS setup process by invoking other scripts for system settings, application installations, and shell configuration.
+Use a normal administrator account on macOS, with an internet connection. Review `Brewfile` and `settings-macos.sh` before applying your preferences. Slack and Microsoft Teams are installed through Homebrew casks. Local containers use [Docker Desktop](https://formulae.brew.sh/cask/docker-desktop); review its terms and system requirements before setup.
 
-2. **`settings-macos.sh`**: Configures macOS system settings to enhance productivity and user experience. This includes setting preferences for the appearance, dock, mission control, keyboard, trackpad, finder, and other system options.
+Clone this repository, then prepare the local settings file in its root:
 
-3. **`shell-setup.sh`**: Sets up the *Zsh* shell environment. It installs and configures *Oh-My-Zsh*, the Powerlevel10k theme, and various *Zsh* plugins to improve shell usability and functionality.
+```bash
+cp .env.sample .env
+chmod 600 .env
+```
 
-4. **`install-apps-macos.sh`**: Manages the installation of essential applications and tools using Homebrew. This script installs command-line tools, system utilities, and GUI applications. The package manager *Homebrew* are used for installing various applications and command-line tools.
+Edit all five settings in `.env`. It is an ignored, trusted Bash configuration file; quote values containing spaces. `CODE_DIRECTORY` must be an absolute path (the sample expands `$HOME`), `MACHINE_NAME` must be a hostname of 1–63 letters, digits, or hyphens, and `DOCK_SIZE` must be between 1 and 128. Keep credentials out of tracked files.
 
-5. **`utils.sh`**: script provides utility functions used by the other scripts.
+## Run setup
 
-6. **`Manual-steps`**: contain a small guid to manual steps that could not be automated or is not automated yet.
+```bash
+bash main.sh
+```
 
-## Usage 🛠
+The script validates local settings before requesting administrator access. It installs applications, applies macOS preferences, configures the shell, sets Git identity, and installs Hammerspoon Spoons. It asks before macOS updates and SSH setup. When Command Line Tools need installing, complete Apple's installer before continuing; setup checks that the tools actually work.
 
-1. **Clone the Repository**
+Each script can also run independently, including from another working directory:
 
-   Clone this repository to your local machine:
+```bash
+bash /path/to/dotfiles/shell-setup.sh
+```
 
-   ```bash
-   git clone https://github.com/trolund/macos-setup-scripts.git
-   cd macos-setup-scripts
-   ```
+Shell setup requires `.env` too. It persists only `CODE_DIRECTORY` in `~/.config/dotfiles/settings.zsh`, so `cf` uses your chosen directory in new terminals without loading the private `.env` file.
 
-2. **Run the Setup Script**
+A failed step returns a nonzero exit code and the main script does not report success. Fix the reported problem and rerun. Setup does not roll back steps that already succeeded. Some macOS preferences require a logout or restart, and preference support varies by macOS version.
 
-   Execute the main setup script to start the entire setup process:
+## Configuration and reruns
 
-   ```bash
-   chmod +x main.sh
-   ./main.sh
-   ```
+| Repository source | Installed configuration | Existing personal settings |
+| --- | --- | --- |
+| `.zsh` | `~/.config/dotfiles/zshrc.zsh` | One loader is appended to `.zshrc`; its contents are retained. |
+| `.p10k.zsh` | `~/.p10k.zsh` | An existing prompt configuration is left unchanged. |
+| `.tmux.conf` | `~/.config/dotfiles/tmux.conf` | One loader is appended to `.tmux.conf`; its contents are retained. |
+| `ghostty/config.ghostty` | `~/Library/Application Support/com.mitchellh.ghostty/config.ghostty` | A changed configuration is backed up before replacement. |
+| `hammerspoon/init.lua` | `~/.hammerspoon/dotfiles.lua` | One loader is appended to `~/.hammerspoon/init.lua`; its contents are retained. |
 
-   This script will:
-   - Configure macOS settings using `settings-macos.sh`
-   - Install applications using `install-apps-macos.sh`
-   - Set up the Zsh shell environment using `shell-setup.sh`
+Edit `.zsh` in this repository and rerun `shell-setup.sh` to apply changes. It is the single maintained shell configuration. Oh My Zsh initializes completion, plugins, and the theme. Completion definitions are added before initialization; one syntax highlighter is loaded last. `sn` opens selected files in Neovim and `sc` opens them in VS Code.
 
-3. **Review Individual Scripts**
+Changed managed files and startup files receive unique adjacent `*.backup.*` copies before modification. Identical files are not copied again. Managed destinations must be regular files; setup stops rather than overwrite symlinks. Existing Spoon installations, SSH key pairs, and GitHub SSH host settings are retained. Other SSH hosts are never replaced. Homebrew updates packages listed in `Brewfile`; already installed .NET tools are skipped.
 
-   - **`settings-macos.sh`**: Customizes macOS system preferences.
-   - **`install-apps-macos.sh`**: Installs necessary applications and command-line tools via Homebrew.
-   - **`shell-setup.sh`**: Configures Zsh, including themes and plugins.
+Application setup runs `safe-chain setup` after Homebrew installs the packages. Open a new terminal afterward to load Safe Chain's package-manager protection. Setup stops if Safe Chain activation fails.
 
-## Notes 🗒️
+New terminals also load nvm and configure Homebrew Java, preserving an existing `NVM_DIR` or `JAVA_HOME`. Application setup registers the JDK for macOS discovery without replacing existing Java registrations. Open Docker Desktop once to finish its setup. Editor preferences use VS Code Settings Sync; GitHub authentication and private NuGet feed access are manual steps described in [Manual-steps.md](Manual-steps.md).
 
-- Some changes made by `settings-macos.sh` may require a logout or restart to take effect.
-- Ensure you have an active internet connection for downloading and installing applications.
-- Modify the scripts as needed to fit your specific requirements or preferences.
+Startup files retained from older setup versions may still contain earlier plugin-loading commands. Review them for duplicate initialization when migrating; their original contents are preserved in the adjacent backup. Keep personal overrides after the managed loader if they should take precedence.
 
-## Contributing 💪
+Hammerspoon's AI helper activates only when a key is saved in its settings. Setup never writes a placeholder over an existing key. See [Manual-steps.md](Manual-steps.md) for activation, permissions, and tmux plugins.
 
-Feel free to fork the repository and modify it to your own preferences.
+## .NET SDKs
+
+`dotnet-setup.sh` uses Microsoft's [dotnetup](https://learn.microsoft.com/en-us/dotnet/core/tools/dotnetup/) to install and track the `8.0`, `9.0`, `10.0`, and `11.0` SDK channels together. It runs during application setup and can be run independently:
+
+```bash
+bash dotnet-setup.sh
+```
+
+Rerunning it refreshes each requested channel to its latest available SDK and checks that all four families are installed. These explicit channels retain the requested major versions when newer .NET majors are released. Updates happen when you run setup; no background schedule is configured.
+
+The manager is bootstrapped from Microsoft's checksum-verifying installer when missing. SDKs live in `~/.dotnetup/dotnet`, separately from existing system SDKs. Setup does not uninstall system .NET or change other projects' `global.json` files. The maintained Zsh configuration sets `DOTNET_ROOT` and puts this managed installation first on `PATH`; open a new terminal after shell setup. Global tools are installed using that same managed SDK.
+
+Verify from the configured shell:
+
+```bash
+dotnet --list-sdks
+dotnetup list
+```
+
+`dotnetup` is currently a public preview. IDEs launched outside your shell may need their .NET executable path set to `~/.dotnetup/dotnet/dotnet`. `dotnetup update --install-path "$HOME/.dotnetup/dotnet"` updates tracked components in this installation; rerunning `dotnet-setup.sh` also restores any missing required channel.
+
+## Cleanup
+
+Cleanup is separate from setup. It only cleans Homebrew packages and its download cache. Downloads, Desktop, Trash, application logs, and application caches are left alone.
+
+```bash
+bash clean-up.sh             # Preview only
+bash clean-up.sh --apply     # Preview, then require the exact confirmation CLEAN
+```
+
+The shell's `emptytrash` function separately asks for confirmation before permanently removing Trash contents.
+
+## Validation
+
+After setup, open a new terminal and check the actual machine:
+
+```bash
+bash /path/to/dotfiles/doctor.sh
+```
+
+This read-only check reports tool, SDK, shell configuration, Docker engine, and GitHub authentication readiness. It returns a nonzero exit code for checks needing attention and suppresses command output to avoid exposing account details. It does not sign in, install software, or run containers. Settings Sync, private NuGet feed access, and Hammerspoon permissions need manual verification.
+
+Run checks without installing applications or changing your real configuration:
+
+```bash
+bash tests/check.sh
+```
+
+Checks require Python 3, Bash, Zsh, Ruby, and Lua (`lua` and `luac`). ShellCheck is used when available. The behavior tests use a temporary home, synthetic settings, and mock system commands. They cover failure handling, fresh setup, reruns, paths with spaces, backups, SSH preservation, Hammerspoon key handling, and cleanup confirmation. Real Homebrew installation and macOS preference effects still need verification on a Mac.
+
+## Package maintenance
+
+The tldr client uses `tlrc`. .NET SDKs are managed by `dotnetup` instead of a Homebrew cask; `format` and `watch` ship with the SDKs. Go2Shell, neofetch, Copilot Labs, and Azure Account are no longer installed by default. Archived `try-convert` and NuKeeper are excluded from automatic installation. An existing legacy `dotnet-outdated` installation is retained to avoid a command conflict; migrate it manually to `dotnet-outdated-tool` if desired.
+
+The installer does not uninstall existing tools automatically.
+
+Upstream references: [Homebrew installation](https://docs.brew.sh/Installation), [Homebrew Bundle](https://docs.brew.sh/Brew-Bundle-and-Brewfile), [GitHub SSH setup](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/generating-a-new-ssh-key-and-adding-it-to-the-ssh-agent), [Go2Shell status](https://formulae.brew.sh/cask/go2shell), [Copilot Labs retirement](https://githubnext.com/projects/copilot-labs/), [Azure Account deprecation](https://github.com/microsoft/vscode-azure-account/issues/964), and [dotnet-outdated installation](https://github.com/dotnet-outdated/dotnet-outdated#installation).

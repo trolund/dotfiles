@@ -1,23 +1,33 @@
 #!/bin/bash
 
-# Clone both repositories
-echo "🔄 Cloning Hammerspoon Spoon repositories..."
-git clone https://github.com/trolund/window-manager-spoon.git
-git clone https://github.com/trolund/llm-spoon.git
-echo "🔄 Repositories cloned."
+set -euo pipefail
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=utils.sh
+source "$SCRIPT_DIR/utils.sh"
+require_macos
 
-# Ensure target Spoon directory exists
-echo "📂 Ensuring Hammerspoon's Spoons directory exists..."
-mkdir -p ~/.hammerspoon/Spoons
-echo "📂 Spoons directory is ready."
+SPOONS_DIR="$HOME/.hammerspoon/Spoons"
+CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/dotfiles/spoons"
+mkdir -p "$SPOONS_DIR" "$CACHE_DIR"
 
-# Move the Spoon folders into Hammerspoon's Spoon directory
-echo "📦 Moving Spoon files to Hammerspoon's Spoons directory..."
-mv window-manager-spoon/WindowManager.spoon ~/.hammerspoon/Spoons/
-mv llm-spoon/AiHelper.spoon ~/.hammerspoon/Spoons/
-echo "📦 Spoon files moved."
+install_spoon() {
+    local repository=$1 name=$2
+    local source_dir="$CACHE_DIR/$repository"
+    local target="$SPOONS_DIR/$name.spoon"
+    if [[ -e $target || -L $target ]]; then
+        [[ -d $target ]] || fail "The existing $name Spoon is not a directory."
+        printf 'Keeping existing %s Spoon.\n' "$name"
+        return 0
+    fi
+    if [[ ! -d $source_dir ]]; then
+        git clone --depth=1 "https://github.com/trolund/$repository.git" "$source_dir"
+    fi
+    [[ -f "$source_dir/$name.spoon/init.lua" ]] || fail "The $name Spoon download is incomplete."
+    cp -R "$source_dir/$name.spoon" "$target"
+}
 
-# copy the init.lua to the .hammerspoon directory
-echo "📄 Copying hammerspoon/init.lua to ~/.hammerspoon/init.lua..."
-cp hammerspoon/init.lua ~/.hammerspoon/init.lua
-echo "📄 hammerspoon/init.lua copied."
+install_spoon window-manager-spoon WindowManager
+install_spoon llm-spoon AiHelper
+install_config "$SCRIPT_DIR/hammerspoon/init.lua" "$HOME/.hammerspoon/dotfiles.lua"
+append_loader "$HOME/.hammerspoon/init.lua" 'dofile(hs.configdir .. "/dotfiles.lua")'
+printf 'Hammerspoon setup complete. Reload its configuration to apply changes.\n'

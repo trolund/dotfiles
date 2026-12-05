@@ -1,106 +1,77 @@
 #!/bin/bash
 
-# Script to install applications on macOS using Homebrew
-# Author: Troels Lund
+set -euo pipefail
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=utils.sh
+source "$SCRIPT_DIR/utils.sh"
+require_macos
 
-# =============================
-# Update macOS
-# =============================
-
-# Ask the user if they want to update the OS
-read -p "Do you want to update the macOS? (y/n): " response
-
-# Handle the user's response
+read -r -p "Do you want to update macOS? (y/n): " response
 case "$response" in
-y | Y | yes | YES | Yes)
-    echo "Updating macOS..."
-    sudo softwareupdate -i -a
-    echo "macOS updated successfully."
-    ;;
-n | N | no | NO | No)
-    echo "macOS update canceled."
-    ;;
-*)
-    echo "Invalid input. Please enter y or n."
-    ;;
+    y|Y|yes|YES|Yes) sudo softwareupdate -i -a ;;
+    n|N|no|NO|No) printf 'Skipping macOS updates.\n' ;;
+    *) fail "Invalid response. Enter y or n." ;;
 esac
 
-echo "Installation started..."
-
-# =============================
-# Install Xcode Command Line Tools
-# =============================
-
-echo "Installing Xcode Developer Kit..."
-xcode-select --install &>/dev/null
-
-# =============================
-# Install Rosetta for Apple Silicon
-# =============================
-
-# Check if the system is running on Apple Silicon
-if [[ $(uname -m) == "arm64" ]]; then
-    # Check if Rosetta is installed; install if not
-    if ! /usr/sbin/softwareupdate --history | grep --silent "Command Line Tools for Xcode"; then
-        echo "Installing Rosetta..."
-        softwareupdate --install-rosetta --agree-to-license
-    else
-        echo "Rosetta is already installed."
+# xcode-select --install starts a GUI installer; do not continue until tools work.
+if ! xcode-select -p >/dev/null 2>&1 || ! xcrun --find clang >/dev/null 2>&1; then
+    xcode-select --install
+    read -r -p "Complete the Command Line Tools installer, then press Enter to continue. "
+    if ! xcode-select -p >/dev/null 2>&1 || ! xcrun --find clang >/dev/null 2>&1; then
+        fail "Command Line Tools are not ready. Complete their installation and rerun setup."
     fi
 fi
 
-# =============================
-# Install Homebrew
-# =============================
-
-# Check if Homebrew is installed; install if not
-if ! command -v brew &>/dev/null; then
-    echo "Installing Homebrew..."
-    /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-else
-    echo "Homebrew is already installed. Updating Homebrew..."
-    brew update
-    brew upgrade
+# Check actual translation support, independently of Command Line Tools.
+if [[ $(uname -m) == arm64 ]] && ! arch -x86_64 /usr/bin/true >/dev/null 2>&1; then
+    sudo softwareupdate --install-rosetta --agree-to-license
+    arch -x86_64 /usr/bin/true >/dev/null 2>&1 || fail "Rosetta is not ready."
 fi
 
-# =============================
-# Install Homebrew packages
-# =============================
-echo "Installing Homebrew packages..."
+# Existing Homebrew may simply be missing from this shell's PATH.
+if ! command -v brew >/dev/null 2>&1 && [[ ! -x /opt/homebrew/bin/brew && ! -x /usr/local/bin/brew ]]; then
+    installer=$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)
+    /bin/bash -c "$installer"
+fi
+init_brew
+brew update
+brew bundle --file="$SCRIPT_DIR/Brewfile"
 
-# Install Homebrew packages from the Brewfile
-brew bundle
+brew_prefix=$(brew --prefix)
+register_jdk "$brew_prefix/opt/openjdk/libexec/openjdk.jdk" \
+    /Library/Java/JavaVirtualMachines/openjdk.jdk
 
-# clean up brew
-brew cleanup
+# Enable package-manager protection after Homebrew installs Safe Chain.
+safe-chain setup
 
-# reload the ~/.zshrc file
-source ~/.zshrc
+# Install the SDKs before using dotnet, and use that same installation for tools.
+bash "$SCRIPT_DIR/dotnet-setup.sh"
+export DOTNET_ROOT="$HOME/.dotnetup/dotnet"
+export PATH="$DOTNET_ROOT:$HOME/.dotnetup:$PATH"
 
-# Install .NET tools
-echo "Installing .NET tools..."
-dotnet tool install dotnet-format -g
-dotnet tool install dotnet-ef -g
-dotnet tool install dotnet-outdated -g
-dotnet tool install dotnet-script -g
-dotnet tool install dotnet-watch -g
-dotnet tool install coverlet.console -g
-dotnet tool install Microsoft.dotnet-httprepl -g
-dotnet tool install csharpier -g
-dotnet tool install try-convert -g
-dotnet tool install dotnet-dump -g
-dotnet tool install dotnet-serve -g
-dotnet tool install NuKeeper -g
-
-# This script installs TPM (Tmux Plugin Manager) if not already installed
+# Listing first avoids failing on tools installed by a previous setup run.
+printf 'Installing missing .NET tools...\n'
+installed_tools=$(dotnet tool list --global)
+# format and watch ship with the SDK. Archived try-convert/NuKeeper are optional legacy tools.
+DOTNET_TOOLS=(
+    dotnet-ef dotnet-outdated-tool dotnet-script
+    coverlet.console Microsoft.dotnet-httprepl csharpier
+    dotnet-dump dotnet-serve dotnet-counters dotnet-trace
+)
+for package in "${DOTNET_TOOLS[@]}"; do
+    # The legacy package exposes the same command; keep it until manually migrated.
+    lookup=$package
+    if [[ $package == dotnet-outdated-tool ]] && awk 'tolower($1) == "dotnet-outdated" {found=1} END {exit !found}' <<< "$installed_tools"; then
+        lookup=dotnet-outdated
+    fi
+    if ! awk -v package="$lookup" 'tolower($1) == tolower(package) {found=1} END {exit !found}' <<< "$installed_tools"; then
+        dotnet tool install "$package" --global --allow-roll-forward
+    fi
+done
 
 TPM_DIR="$HOME/.tmux/plugins/tpm"
-
-if [ ! -d "$TPM_DIR" ]; then
-    echo "Installing TPM (Tmux Plugin Manager)..."
-    git clone https://github.com/tmux-plugins/tpm "$TPM_DIR"
-else
-    echo "TPM already installed at $TPM_DIR"
+if [[ ! -d $TPM_DIR ]]; then
+    mkdir -p "$(dirname "$TPM_DIR")"
+    git clone --depth=1 https://github.com/tmux-plugins/tpm "$TPM_DIR"
 fi
-
-echo "Installation done!"
+printf 'Application installation complete.\n'

@@ -3,17 +3,17 @@
 # Script set up the MacOS settings
 # Author: Troels Lund
 
-# Load variables from the .env file
-if [ -f .env ]; then
-  source .env
-else
-  echo ".env file not found!"
-  exit 1
-fi
+set -euo pipefail
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=utils.sh
+source "$SCRIPT_DIR/utils.sh"
+require_macos
+load_env MACHINE_NAME CODE_DIRECTORY DOCK_SIZE
+validate_macos_settings
 
 # Close any open System Preferences panes, to prevent them from overriding
 # settings we’re about to change
-osascript -e 'tell application "System Preferences" to quit'
+osascript -e 'tell application "System Settings" to quit'
 
 # =============================
 # Create the Code directory
@@ -33,10 +33,10 @@ fi
 # =============================
 
 # Set computer name (as done via System Preferences → Sharing)
-scutil --set ComputerName $MACHINE_NAME
-sudo scutil --set HostName $MACHINE_NAME
-sudo scutil --set LocalHostName $MACHINE_NAME
-sudo defaults write /Library/Preferences/SystemConfiguration/com.apple.smb.server NetBIOSName -string $MACHINE_NAME
+scutil --set ComputerName "$MACHINE_NAME"
+sudo scutil --set HostName "$MACHINE_NAME"
+sudo scutil --set LocalHostName "$MACHINE_NAME"
+sudo defaults write /Library/Preferences/SystemConfiguration/com.apple.smb.server NetBIOSName -string "$MACHINE_NAME"
 
 # System Preferences > General > Appearance
 defaults write -globalDomain AppleInterfaceStyleSwitchesAutomatically -bool true
@@ -55,10 +55,10 @@ defaults -currentHost write com.apple.screensaver idleTime -int 0
 # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
 
 # System Preferences > Dock > Size:
-defaults write com.apple.dock tilesize -int $DOCK_SIZE
+defaults write com.apple.dock tilesize -int "$DOCK_SIZE"
 
 # System Preferences > Dock > Size (magnified):
-defaults write com.apple.dock largesize -int $DOCK_SIZE
+defaults write com.apple.dock largesize -int "$DOCK_SIZE"
 
 # System Preferences > Dock > Magnification:
 defaults write com.apple.dock magnification -bool false
@@ -86,8 +86,6 @@ defaults write com.apple.dock show-process-indicators -bool true
 # System Preferences > Mission Controll > Automatically rearrange Spaces based on most recent use
 defaults write com.apple.dock mru-spaces -bool false
 
-# System Preferences > Mission Controll > Dashboard
-defaults write com.apple.dock dashboard-in-overlay -bool true
 
 # Clear existing Dock apps
 # Never use the dock to launch apps, use spotlight instead
@@ -150,7 +148,11 @@ defaults write com.apple.finder FXDefaultSearchScope -string "SCcf"
 # defaults write com.apple.finder _FXSortFoldersFirst -bool true
 
 # backup the current sidebar
-defaults export com.apple.sidebarlists ~/Desktop/sidebarlists_backup.plist
+BACKUP_DIR="$HOME/.local/state/dotfiles/backups"
+mkdir -p "$BACKUP_DIR"
+if [[ ! -e "$BACKUP_DIR/sidebarlists.plist" ]] && defaults read com.apple.sidebarlists >/dev/null 2>&1; then
+  defaults export com.apple.sidebarlists "$BACKUP_DIR/sidebarlists.plist"
+fi
 
 # Set sidebar icon size to medium
 defaults write NSGlobalDomain NSTableViewDefaultSizeMode -int 2
@@ -169,16 +171,9 @@ defaults write NSGlobalDomain NSTagPickerDisclosedState -bool false
 
 # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
 
-# Others:
-
-# Completely Disable Dashboard
-defaults write com.apple.dashboard mcx-disabled -bool true
-
-# # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
-
 # Kill affected apps
 for app in "Dock" "Finder"; do
-  killall "${app}" >/dev/null 2>&1
+  killall "${app}" >/dev/null 2>&1 || true
 done
 
 # Done

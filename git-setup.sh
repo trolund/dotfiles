@@ -1,61 +1,47 @@
 #!/bin/bash
 
-# Script to configure Git and set up an SSH key for GitHub
-# Author: Troels Lund
+set -euo pipefail
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=utils.sh
+source "$SCRIPT_DIR/utils.sh"
+require_macos
+load_env GIT_USER_NAME GIT_USER_EMAIL
 
-# Load variables from the .env file
-if [ -f .env ]; then
-    source .env
-else
-    echo ".env file not found!"
-    exit 1
-fi
+git config --global user.name "$GIT_USER_NAME"
+git config --global user.email "$GIT_USER_EMAIL"
 
-# Configure Git
-echo "Configuring Git..."
-git config --global user.name $GIT_USER_NAME
-git config --global user.email $GIT_USER_EMAIL
-
-## Set up SSH key for GitHub
-
-# ask if the user wants to set up an SSH key for GitHub
-read -p "Do you want to set up an SSH key for GitHub? (y/n): " response
-
-# Handle the user's response
+read -r -p "Do you want to set up an SSH key for GitHub? (y/n): " response
 case "$response" in
-y | Y | yes | YES | Yes)
-    echo "Setting up SSH key for GitHub..."
-
-    # create a new SSH key for GitHub
-    echo "Generating a new SSH key for GitHub..."
-
-    # Generating a new SSH key
-    # https://docs.github.com/en/github/authenticating-to-github/generating-a-new-ssh-key-and-adding-it-to-the-ssh-agent#generating-a-new-ssh-key
-    ssh-keygen -t ed25519 -C $1 -f ~/.ssh/id_ed25519
-
-    # Adding your SSH key to the ssh-agent
-    # https://docs.github.com/en/github/authenticating-to-github/generating-a-new-ssh-key-and-adding-it-to-the-ssh-agent#adding-your-ssh-key-to-the-ssh-agent
-    eval "$(ssh-agent -s)"
-
-    touch ~/.ssh/config
-    echo "Host *\n AddKeysToAgent yes\n UseKeychain yes\n IdentityFile ~/.ssh/id_ed25519" | tee ~/.ssh/config
-
-    ssh-add -K ~/.ssh/id_ed25519
-
-    # Adding your SSH key to your GitHub account
-    # https://docs.github.com/en/github/authenticating-to-github/adding-a-new-ssh-key-to-your-github-account
-    pbcopy <~/.ssh/id_ed25519.pub
-
-    echo "ssh key is in clipboard paste that into GitHub"
-
-    # wait for user to add the SSH key to GitHub
-    read -p "Press enter to continue after adding the SSH key to GitHub..."
-    ;;
-n | N | no | NO | No)
-    echo "Skipping SSH key setup for GitHub."
-    exit 0
-    ;;
-*)
-    echo "Invalid input. Please enter y or n."
-    ;;
+    n|N|no|NO|No) printf 'Skipping SSH setup.\n'; exit 0 ;;
+    y|Y|yes|YES|Yes) ;;
+    *) fail "Invalid response. Enter y or n." ;;
 esac
+
+SSH_KEY="$HOME/.ssh/id_ed25519"
+mkdir -p "$HOME/.ssh"
+chmod 700 "$HOME/.ssh"
+if [[ ! -e $SSH_KEY && ! -L $SSH_KEY ]]; then
+    [[ ! -e "$SSH_KEY.pub" && ! -L "$SSH_KEY.pub" ]] ||
+        fail "A public key already exists without its private key. Restore the matching private key first."
+    ssh-keygen -t ed25519 -C "$GIT_USER_EMAIL" -f "$SSH_KEY"
+fi
+[[ -f $SSH_KEY && -f "$SSH_KEY.pub" ]] || fail "The existing SSH key pair is incomplete."
+
+# Existing hosts, identities, and Includes remain untouched. These settings apply
+# only to github.com, with options also supplied directly when adding the key.
+SSH_CONFIG="$HOME/.ssh/config"
+if [[ ! -f $SSH_CONFIG ]] || ! grep -Eq '^[[:space:]]*Host[[:space:]].*github[.]com([[:space:]]|$)' "$SSH_CONFIG"; then
+    backup_file "$SSH_CONFIG"
+    printf '\nHost github.com\n    AddKeysToAgent yes\n    UseKeychain yes\n    IdentityFile ~/.ssh/id_ed25519\n' >> "$SSH_CONFIG"
+fi
+chmod 600 "$SSH_CONFIG"
+
+# Scope a newly started agent to this setup process.
+if [[ -z ${SSH_AUTH_SOCK:-} ]]; then
+    agent_env=$(ssh-agent -s)
+    eval "$agent_env" >/dev/null
+    trap 'ssh-agent -k >/dev/null 2>&1 || true' EXIT
+fi
+/usr/bin/ssh-add --apple-use-keychain "$SSH_KEY"
+pbcopy < "$SSH_KEY.pub"
+printf 'Public key copied. Add it at https://github.com/settings/ssh/new if needed.\n'
