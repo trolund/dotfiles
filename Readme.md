@@ -4,7 +4,7 @@ Personal macOS settings, applications, and shell configuration. Setup stops at t
 
 ## Before setup
 
-Use a normal administrator account on macOS, with an internet connection. Review `Brewfile` and `settings-macos.sh` before applying your preferences. Sign in to the Mac App Store to install Slack and Microsoft Teams. Local containers use [Docker Desktop](https://formulae.brew.sh/cask/docker-desktop); review its terms and system requirements before setup.
+Use a normal administrator account on macOS, with an internet connection. Review `Brewfile` and `settings-macos.sh` before applying your preferences. Slack and Microsoft Teams are installed through Homebrew casks. Local containers use [Docker Desktop](https://formulae.brew.sh/cask/docker-desktop); review its terms and system requirements before setup.
 
 Clone this repository, then prepare the local settings file in its root:
 

@@ -2,7 +2,7 @@
 
 ## Permissions and applications
 
-Sign in to the Mac App Store before setup installs Slack and Microsoft Teams. Grant Hammerspoon Accessibility access in System Settings so its window shortcuts work.
+Slack and Microsoft Teams are installed through Homebrew casks without a Mac App Store sign-in. Grant Hammerspoon Accessibility access in System Settings so its window shortcuts work.
 
 ## Docker and development tools
 

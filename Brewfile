@@ -43,7 +43,6 @@ brew "watch"               # Run a command at regular intervals
 brew "tlrc"                # Simplified man pages from the community
 brew "docker"              # Docker for containerization
 brew "docker-compose"      # Manage multi-container Docker apps
-brew "mas"                 # Mac App Store CLI
 brew "gh"                  # GitHub CLI for managing GitHub repositories
 brew "ripgrep"             # Fast code searching with rg
 brew "fd"                  # Convenient file searching
@@ -60,6 +59,7 @@ brew "shfmt"               # Bash script formatting
 ## Install Homebrew Cask applications
 cask "vlc" # VLC media player for playing various media formats
 cask "slack" # Slack for team communication
+cask "microsoft-teams"
 cask "firefox" # Firefox web browser
 cask "google-chrome"
 cask "ngrok"
@@ -78,14 +78,6 @@ cask "docker-desktop", args: { binaries: false }
 cask "monitorcontrol"
 cask "hammerspoon"
 # cask "nikitabobko/tap/aerospace"
-
-## Install Mac App Store applications
-# 'mas install' requires the app id, which can be found by running 'mas search <app_name>'
-# mas "The Unarchiver", id: 425424353
-mas "Slack", id: 803453959
-mas "Microsoft Teams", id: 1417478133
-# mas "Microsoft OneDrive", id: 823766827 
-# mas "Magnet", id: 441258766
 
 ## Install Visual Studio Code extensions
 # 'vscode --install-extension' requires the extension id, which can be found by running 'code --list-extensions'
